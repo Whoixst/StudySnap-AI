@@ -1,0 +1,66 @@
+# StudySnap AI
+
+StudySnap AI is a responsive study assistant built with Flask, SQLite (or PostgreSQL), and a vanilla JavaScript frontend. It includes private accounts, a document library, summaries, question sets, flashcards, an AI tutor, a study planner, and a responsive landing page.
+
+## Features
+
+- Email/password registration and login with salted password hashes and signed, HTTP-only sessions.
+- Per-account document, planner, conversation, and activity data.
+- PDF/TXT upload with extension checks, a 10 MB size limit, PDF page limits, extracted-text validation, and user-scoped document routes.
+- AI summaries, question/flashcard generation, and tutoring through a server-side OpenAI API integration. AI features show a configuration error rather than generating pretend results when no API key is configured.
+- Daily AI request limits: 15 for Free, 300 for Student, and 1,000 for School.
+- Password reset links with 30-minute expiry when SMTP is configured.
+- SQLite for local development; PostgreSQL through `DATABASE_URL` for production.
+- Pricing is informational; payments are intentionally not enabled.
+
+## Local development
+
+Requires Python 3.10 or newer.
+
+```bash
+cd studysnap-ai
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Edit `.env` and set a random `SECRET_KEY`. To use AI features, set `OPENAI_API_KEY` on the backend. Without it, accounts, planning, documents, and the interface still work, while AI features return a clear setup message.
+
+```bash
+set -a
+source .env
+set +a
+python app.py
+```
+
+Open <http://127.0.0.1:5000>. The SQLite database is created at `instance/studysnap.sqlite3` on first request. Set `DATABASE_PATH` to choose another local path.
+
+## Password reset email
+
+Set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM`. For authenticated SMTP, also set `SMTP_USER` and `SMTP_PASSWORD`. `SMTP_TLS=true` enables STARTTLS. Set `PUBLIC_BASE_URL` to the public HTTPS origin if the app is behind a reverse proxy. Reset links are signed and expire after 30 minutes. If SMTP is not configured, the app reports that password reset email isn't available rather than claiming an email was sent.
+
+## Production deployment
+
+1. Use a managed PostgreSQL database and set `DATABASE_URL` to its connection URL. Install the packages in `requirements.txt`; `psycopg` is the PostgreSQL driver.
+2. Set a unique, high-entropy `SECRET_KEY`, `OPENAI_API_KEY`, and SMTP settings in the hosting provider's secret manager. Never commit `.env` or put credentials in frontend code.
+3. Serve behind HTTPS and set `COOKIE_SECURE=true`. Configure the platform's health monitoring for `/` and persist database backups.
+4. Start the web process with:
+
+   ```bash
+   gunicorn --workers 2 --bind 0.0.0.0:${PORT:-5000} app:app
+   ```
+
+5. Add an outbound network policy that permits the backend to contact the configured AI provider and SMTP host. Review provider retention, privacy, and student-data requirements before production use.
+
+The app initializes its schema automatically and supports both SQLite and PostgreSQL. Use a managed database backup and migration process before making schema changes in an established deployment.
+
+## Tests
+
+Run the focused backend tests with:
+
+```bash
+python -m unittest discover -s tests
+```
+
+The browser client is plain JavaScript in `static/app.js`; styles are in `static/style.css`, and the single-page experience is rendered from `templates/index.html`.
